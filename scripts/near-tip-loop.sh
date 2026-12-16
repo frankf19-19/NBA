@@ -4,6 +4,12 @@
 set -u
 END=$(( $(date +%s) + ${LOOP_MINUTES:-340}*60 ))
 git config user.name "neartip-bot"; git config user.email "actions@users.noreply.github.com"
+# 排程保險:GitHub 的定時排程曾整個停擺(2026-12-08 起 8 天沒有任何排程執行),所以這個循環兼任看門狗
+age_min(){ # $1 = ISO 時間 → 距今幾分鐘(讀不到回 99999)
+  local t; t=$(date -u -d "$1" +%s 2>/dev/null) || { echo 99999; return; }; echo $(( ( $(date -u +%s) - t ) / 60 )); }
+last_run(){ gh api "repos/$GITHUB_REPOSITORY/actions/$1&per_page=1" --jq '.workflow_runs[0].created_at // ""' 2>/dev/null; }
+watchdog_calib(){ # 完整校準超過 7 小時沒跑就補跑
+  local a; a=$(age_min "$(last_run 'workflows/calib.yml/runs?x=1')"); if [ "$a" -gt 420 ]; then echo "看門狗:校準已 $a 分鐘沒跑,補跑"; gh workflow run calib.yml -R "$GITHUB_REPOSITORY" || true; fi; }
 calib_running(){ gh api "repos/$GITHUB_REPOSITORY/actions/workflows/calib.yml/runs?status=in_progress&per_page=1" --jq '.total_count' 2>/dev/null || echo 0; }
 push_it(){ # $1 = 訊息
   git diff --cached --quiet && return 0
@@ -16,6 +22,7 @@ push_it(){ # $1 = 訊息
 }
 while [ "$(date +%s)" -lt "$END" ]; do
   git fetch -q origin main && git reset -q --hard origin/main
+  watchdog_calib
   node scripts/injury-latest.cjs
   git add injury-latest.json 2>/dev/null; push_it "官方傷兵報告更新 $(date -u +%FT%H:%MZ)"
   if [ "$(node scripts/near-tip-due.cjs)" = "1" ]; then
@@ -28,3 +35,6 @@ while [ "$(date +%s)" -lt "$END" ]; do
   fi
   sleep 600
 done
+# 循環結束:如果定時排程已超過 10 小時沒有觸發任何工作,代表排程又停了,自己接力啟動下一輪
+SA=$(age_min "$(last_run 'runs?event=schedule')")
+if [ "$SA" -gt 600 ]; then echo "看門狗:定時排程已 $SA 分鐘沒觸發,接力啟動下一輪"; gh workflow run near-tip.yml -R "$GITHUB_REPOSITORY" || true; fi

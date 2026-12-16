@@ -1,7 +1,7 @@
 name: 官方傷兵報告快速更新
 on:
   schedule:
-    - cron: '*/20 12-15 * * *'  # 美東早上;下午到深夜由「臨場傷兵與預測重算」接手
+    - cron: '7,27,47 12-15 * * *'  # 美東早上;下午到深夜由「臨場傷兵與預測重算」接手
   workflow_dispatch:
 permissions:
   contents: write

@@ -1,12 +1,12 @@
 name: 臨場傷兵與預測重算
 on:
   schedule:
-    - cron: '40 15 * * *'   # 美東約 10:40 起(週末午場)
-    - cron: '30 21 * * *'   # 美東約 16:30 起(晚場與西岸)
+    - cron: '43 15 * * *'   # 美東約 10:40 起(週末午場)
+    - cron: '33 21 * * *'   # 美東約 16:30 起(晚場與西岸)
   workflow_dispatch:
 permissions:
   contents: write
-  actions: read
+  actions: write
 concurrency:
   group: nba-neartip
   cancel-in-progress: false
