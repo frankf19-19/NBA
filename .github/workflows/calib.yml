@@ -19,10 +19,11 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: nba-calib
-  cancel-in-progress: ${{ github.event_name == 'push' || github.event.schedule == '10 22 * * *' || github.event.schedule == '10 0 * * *' }}
+  cancel-in-progress: ${{ github.event_name == 'push' || github.event.schedule == '13 22 * * *' || github.event.schedule == '13 0 * * *' }}
 
 jobs:
   calibrate:
@@ -55,7 +56,7 @@ jobs:
           node scripts/test-player-tune.cjs
       - name: 執行校準
         env:
-          NBA_FAST_REFRESH: ${{ (github.event_name == 'push' || github.event.schedule == '10 22 * * *' || github.event.schedule == '10 0 * * *') && '1' || '0' }}
+          NBA_FAST_REFRESH: ${{ (github.event_name == 'push' || github.event.schedule == '13 22 * * *' || github.event.schedule == '13 0 * * *') && '1' || '0' }}
         run: node scripts/calib.js
       - name: 提交結果
         run: |
@@ -67,5 +68,12 @@ jobs:
           git commit -m "每日自動校準 $(date -u +%F)"
           git pull --rebase -X theirs origin main
           git push
-
-
+      - name: 排程保險(臨場循環超過 9 小時沒啟動就補啟動)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/near-tip.yml/runs?per_page=1" --jq '.workflow_runs[0].created_at // ""' 2>/dev/null || true)
+          t=$(date -u -d "$last" +%s 2>/dev/null || echo 0); age=$(( ( $(date -u +%s) - t ) / 60 ))
+          echo "臨場循環上次啟動:$last($age 分鐘前)"
+          if [ "$age" -gt 540 ]; then gh workflow run near-tip.yml -R "$GITHUB_REPOSITORY" || true; fi
