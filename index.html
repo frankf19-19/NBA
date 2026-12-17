@@ -514,6 +514,11 @@
     table.autolearn td:nth-child(2){font-weight:700;color:var(--chalk)}
   }
   .date-note{font-size:12px;color:var(--muted);margin:0 0 8px}
+  .trk{width:100%;height:auto;max-width:640px;display:block;margin:4px 0}
+  .trk-g{stroke:var(--line);stroke-width:1} .trk-t{font-size:10.5px;fill:var(--muted);font-family:var(--mono)} .trk-l{font-size:11.5px;font-weight:700}
+  #seasonLink{color:inherit;text-decoration:none;border-bottom:1px dashed rgba(255,255,255,.4)}
+  .stale{margin-top:10px;padding:8px 12px;border-radius:9px;background:rgba(255,194,71,.18);border-left:4px solid var(--amber);font-size:13px;color:var(--chalk)}
+
   /* 比賽卡數據王 */
   .cardlead{margin-top:12px;border-top:1px solid var(--line);padding-top:8px;font-size:13px}
   .cl-h,.cl-r{display:grid;grid-template-columns:64px 1fr 1fr;gap:8px;align-items:baseline}
@@ -617,7 +622,7 @@
       <button class="btn" id="loadBtn"><span class="ico">⟳</span><span>載入</span></button>
     </div>
     <details class="themewrap"><summary>🎨 更換主題配色</summary><div id="themeBar"></div></details>
-    <div class="score-row" id="statRow"><div class="season-tag">本季至今</div>
+    <div class="score-row" id="statRow"><div class="season-tag"><a href="#trackRecord" id="seasonLink">本季至今 · 看走勢 ›</a></div>
       <div class="stat"><div class="num" id="dayPct">—</div><div class="lbl"><span class="nm-full">當日模型命中率</span><span class="nm-short">勝負命中</span></div></div>
       <div class="stat"><div class="num small" id="dayRec">—</div><div class="lbl"><span class="nm-full">命中 / 已完賽</span><span class="nm-short">命中場數</span></div></div>
       <div class="stat"><div class="num small" id="dayErr">—</div><div class="lbl"><span class="nm-full">平均分差誤差(分)</span><span class="nm-short">誤差(分)</span></div></div>
@@ -695,7 +700,7 @@
     </section>
   </div>
 
-  <footer id="foot">模型說明載入中…<br>NBA 預測計分板 v3.15.2 · 資料來源:ESPN 公開 API、NBA 官方傷兵報告</footer>
+  <footer id="foot">模型說明載入中…<br>NBA 預測計分板 v3.16.0 · 資料來源:ESPN 公開 API、NBA 官方傷兵報告</footer>
 </div>
 
 <script src="scripts/game-context.js?v=1"></script>
@@ -2667,7 +2672,14 @@ async function loadCloud(){
     jget('player-model.json?t='+Math.floor(Date.now()/600000)).then(x=>PLAYER_MODEL=x).catch(()=>PLAYER_MODEL=null),
     jget('player-tune.json?t='+Math.floor(Date.now()/600000)).then(x=>PLAYER_TUNE=x).catch(()=>PLAYER_TUNE=null)
   ]);
-  renderFooter();
+  renderFooter();renderStale();
+}
+/* 雲端資料超過 12 小時沒更新:頁首顯示提醒(之前排程停擺 8 天,網頁上完全看不出來) */
+function renderStale(){
+  let el=$('staleNote');const up=CLOUD&&CLOUD.updated?Date.parse(CLOUD.updated):0,hr=up?(Date.now()-up)/36e5:999;
+  if(hr<12){if(el)el.remove();return;}
+  if(!el){el=document.createElement('div');el.id='staleNote';el.className='stale';const h=document.querySelector('header');if(h)h.appendChild(el);}
+  el.textContent=up?`⚠ 雲端資料停在 ${new Date(up).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}(已 ${hr>=48?Math.floor(hr/24)+' 天':Math.floor(hr)+' 小時'}沒更新):今天的預測仍可看,但傷兵與球員資料可能不是最新。`:'⚠ 讀不到雲端資料,預測改用本機計算。';
 }
 /* 開頁預抓:不等模型檔,先把當天賽程、各隊賽程、傷兵名單、賽前存檔一起抓回來,loadDay 直接取用 */
 let PREWARM=null;
@@ -2707,7 +2719,7 @@ function renderFooter(){
   ].filter(Boolean);
   if(qualityOn)parts.unshift('正式點分差:對手校正實力評分，三分與罰球偶然波動收縮；每季只依更早三季選模，再用之前四季學係數。傷兵另外修正，未重複套用基準 K 與季內乘數');
   const cloud=CLOUD?`雲端校準:GitHub Actions 每天在雲端直接執行本頁模型(排程涵蓋台灣早上、下午與晚間，實際執行可能延遲),回補紀錄簿、重新學習參數、擬合 K/σ/缺陣係數並更新球員資料庫;紀錄簿 ${hh.games??'-'} 場(${hh.seasonsN??'-'} 個賽季,1994-95 季起,含每場兩隊上場球員數據)、球員資料庫 ${hh.pdb??'-'} 人;最近更新 ${upd||'-'}${cloudFresh()?'':'(已逾 36 小時,K/σ 暫由本機微調)'}。`:'雲端校準檔尚未讀到,暫用本機參數。';
-  el.innerHTML=`<details class="footmore"><summary>模型怎麼算、資料從哪來(點開看完整說明)</summary><p>${esc(parts.join(';'))}。</p><p>${esc(cloud)}戰績與近況回看任何日期時皆取「該日之前」,回測不偷看未來;歷史預測一經寫入即凍結。</p></details>NBA 單場波動大,此頁僅供興趣追蹤,非投注建議。${upd?`<br>雲端最近更新 ${esc(upd)}`:''}<br>NBA 預測計分板 v3.15.2 · 資料來源:ESPN 公開 API、NBA 官方傷兵報告`;
+  el.innerHTML=`<details class="footmore"><summary>模型怎麼算、資料從哪來(點開看完整說明)</summary><p>${esc(parts.join(';'))}。</p><p>${esc(cloud)}戰績與近況回看任何日期時皆取「該日之前」,回測不偷看未來;歷史預測一經寫入即凍結。</p></details>NBA 單場波動大,此頁僅供興趣追蹤,非投注建議。${upd?`<br>雲端最近更新 ${esc(upd)}`:''}<br>NBA 預測計分板 v3.16.0 · 資料來源:ESPN 公開 API、NBA 官方傷兵報告`;
 }
 function calibHist(){if(cloudFresh()&&CLOUD.hist)return CLOUD.hist;try{return JSON.parse(storage.getItem('nba_calib_hist'))||[]}catch(e){return[]}}
 function pushCalibHist(rec){const h=calibHist();h.push(rec);while(h.length>60)h.shift();
@@ -2722,6 +2734,39 @@ function mergeLedger(entries){
 }
 /* 自動進步紀錄:模型自己學到、改了什麼,以及每週自動調參試了什麼(沒採用的也列出) */
 let PLAYER_TUNE=null;
+/* 本季成績走勢:每週勝分差誤差(我們 / 市場盤口 / ESPN BPI,後兩者只作對照)與勝負命中、全中;只算開打前凍結的預測 */
+function trackRecordHtml(){
+  const sy=seasonOf(etToday()),L=ledger().filter(e=>(e.sy||seasonOf(e.d))===sy&&!e.po&&e.am!=null&&e.pg&&Number.isFinite(e.pg.mm)).sort((a,b)=>a.d.localeCompare(b.d));
+  if(L.length<20)return '';
+  const t0=Date.parse(seasonStart(sy)+'T12:00:00Z'),wk={};
+  for(const e of L){const w=Math.floor((Date.parse(e.d+'T12:00:00Z')-t0)/6048e5);(wk[w]=wk[w]||[]).push(e);}
+  const mae=(a,f)=>{const b=a.filter(e=>Number.isFinite(f(e)));return b.length?b.reduce((s,e)=>s+Math.abs(e.am-f(e)),0)/b.length:null;};
+  const W=Object.keys(wk).map(Number).sort((a,b)=>a-b).filter(w=>wk[w].length>=8).map(w=>{const a=wk[w];
+    return {w,n:a.length,hit:a.filter(e=>(e.pg.mm>0)===(e.am>0)).length/a.length,full:a.filter(e=>e.mbh).length/a.length,
+      ours:mae(a,e=>e.pg.mm),mk:mae(a,e=>Number.isFinite(e.pg.mk)?e.pg.mk:null),bp:mae(a,e=>Number.isFinite(e.bp)?e.bp:null)};});
+  if(W.length<2)return '';
+  const all={n:L.length,hit:L.filter(e=>(e.pg.mm>0)===(e.am>0)).length/L.length,ours:mae(L,e=>e.pg.mm),mk:mae(L,e=>Number.isFinite(e.pg.mk)?e.pg.mk:null),bp:mae(L,e=>Number.isFinite(e.bp)?e.bp:null)};
+  /* 折線圖:三條線,同一個 y 軸(分) */
+  const S=[['ours','我們','var(--teal)',2.4],['mk','市場盤口','#9aa3b2',1.6],['bp','ESPN BPI','#c9a227',1.6]].filter(([k])=>W.some(x=>x[k]!=null));
+  const vals=W.flatMap(x=>S.map(([k])=>x[k])).filter(v=>v!=null),lo=Math.floor(Math.min(...vals)-.5),hi=Math.ceil(Math.max(...vals)+.5);
+  const w=560,h=190,pl=34,pr=74,pt=12,pb=26,X=i=>pl+(w-pl-pr)*(W.length===1?.5:i/(W.length-1)),Y=v=>pt+(h-pt-pb)*(1-(v-lo)/(hi-lo));
+  let svg=`<svg viewBox="0 0 ${w} ${h}" class="trk" role="img" aria-label="每週勝分差平均誤差走勢">`;
+  for(let v=lo;v<=hi;v++)if((hi-lo)<=8||v%2===0)svg+=`<line x1="${pl}" x2="${w-pr}" y1="${Y(v)}" y2="${Y(v)}" class="trk-g"/><text x="${pl-6}" y="${Y(v)+4}" text-anchor="end" class="trk-t">${v}</text>`;
+  W.forEach((x,i)=>{svg+=`<text x="${X(i)}" y="${h-8}" text-anchor="middle" class="trk-t">W${x.w+1}</text>`;});
+  const lastY=[];
+  for(const [k,nm,col,sw] of S){const pts=W.map((x,i)=>x[k]!=null?[X(i),Y(x[k]),x]:null).filter(Boolean);
+    svg+=`<polyline fill="none" stroke="${col}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round" points="${pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')}"/>`;
+    for(const [px,py,x] of pts)svg+=`<circle cx="${px}" cy="${py}" r="${k==='ours'?4:3}" fill="${col}" stroke="var(--panel)" stroke-width="2"><title>W${x.w+1}(${x.n} 場) ${nm}:平均誤差 ${x[k].toFixed(2)} 分</title></circle>`;
+    const lp=pts[pts.length-1];if(lp){let ly=lp[1];while(lastY.some(y=>Math.abs(y-ly)<12))ly+=12;lastY.push(ly);svg+=`<text x="${lp[0]+8}" y="${ly+4}" class="trk-l" fill="${col}">${nm}</text>`;}}
+  svg+='</svg>';
+  const f=(v,d=2)=>v==null?'—':v.toFixed(d),pc=v=>(v*100).toFixed(0)+'%';
+  const rows=W.slice().reverse().map(x=>`<tr><td>W${x.w+1}</td><td>${x.n}</td><td>${pc(x.hit)}</td><td><b>${f(x.ours)}</b></td><td>${f(x.mk)}</td><td>${f(x.bp)}</td><td>${pc(x.full)}</td></tr>`).join('');
+  const vs=(a,b)=>a!=null&&b!=null?(a<b?`比${b===all.mk?'盤口':'ESPN'}少錯 ${(b-a).toFixed(2)} 分`:`比${b===all.mk?'盤口':'ESPN'}多錯 ${(a-b).toFixed(2)} 分`):'';
+  return `<div class="pos-group" style="margin-top:4px" id="trackRecord">本季成績走勢</div>
+    <div style="font-size:13px;color:var(--muted);margin-bottom:6px">只算開打前存檔的 ${all.n} 場預測。全季勝分差平均誤差 <b style="color:var(--chalk)">${f(all.ours)} 分</b>(${[vs(all.ours,all.mk),vs(all.ours,all.bp)].filter(Boolean).join('、')}),勝負命中 ${pc(all.hit)}。線越低越準;市場盤口與 ESPN 只作對照,不混入預測。</div>
+    ${svg}
+    <details class="more" style="margin-top:4px"><summary>每週數字</summary><div class="table-wrap"><table class="stat"><tr><th>週</th><th>場數</th><th>勝負命中</th><th>我們誤差</th><th>盤口誤差</th><th>ESPN 誤差</th><th>全中</th></tr>${rows}</table></div></details>`;
+}
 function autoLearnHtml(){
   const rows=[];const fmt=v=>(v>0?'−':'+')+Math.abs(v).toFixed(3);
   const nm={decay:'球員舊比賽淡出速度',k:'正負值樣本收縮',minDecay:'預期上場時間反應速度',carry:'上季數據帶入比例',absMiss:'「剛缺陣」計算場數',absMin:'「主力」上場時間門檻'};
@@ -2734,11 +2779,13 @@ function autoLearnHtml(){
   return `<div class="pos-group" style="margin-top:14px">自動進步紀錄</div><div style="font-size:13px;color:var(--muted);margin-bottom:6px">模型每天自己重學、每週自己找更好的設定;只有在過去 6 個球季的時間外驗證中確實更準才會採用。</div>
     <div class="table-wrap"><table class="stat autolearn" style="min-width:560px"><tr><th>日期</th><th>項目</th><th>內容</th><th>結果</th></tr>${rows.join('')}</table></div>`;
 }
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('#seasonLink');if(!a)return;e.preventDefault();
+  const sec=$('calibSec');if(sec&&sec.classList.contains('hidden'))$('calibBtn').click();setTimeout(()=>{const t=$('trackRecord');if(t)t.scrollIntoView({behavior:'smooth',block:'start'});},150);});
 function renderCalibHist(){
   const h=calibHist().slice(-10).reverse();
   const L=ledger();
   const el=$('calibHist');
-  let html=autoLearnHtml();
+  let html=trackRecordHtml()+autoLearnHtml();
   if(L.length){
     const hits=L.filter(x=>x.hit).length;
     const mae=L.reduce((s,x)=>s+Math.abs(x.am-x.m*MARGIN_K),0)/L.length;
