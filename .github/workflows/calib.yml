@@ -58,11 +58,13 @@ jobs:
         env:
           NBA_FAST_REFRESH: ${{ (github.event_name == 'push' || github.event.schedule == '13 22 * * *' || github.event.schedule == '13 0 * * *') && '1' || '0' }}
         run: node scripts/calib.js
+      - name: 小工具資料
+        run: node scripts/widget-feed.cjs
       - name: 提交結果
         run: |
           git config user.name "calib-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add -A calib.json pdb.json margin-model.json quality-model.json robust-shadow.json availability-shadow.json bin-shadow.json forecast-audit.json pregame-timing-audit.json role-study-audit.json model-guard.json player-model.json player-tune.json seed
+          git add -A calib.json pdb.json margin-model.json quality-model.json robust-shadow.json availability-shadow.json bin-shadow.json forecast-audit.json pregame-timing-audit.json role-study-audit.json model-guard.json player-model.json player-tune.json widget-feed.json seed
           git add -u
           git diff --cached --quiet && exit 0
           git commit -m "每日自動校準 $(date -u +%F)"
